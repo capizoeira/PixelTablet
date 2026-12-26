@@ -1,0 +1,39 @@
+name: Build APK from ZIP
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Unzip project
+        run: |
+          ZIP=$(ls -1 *.zip | head -n 1)
+          echo "ZIP encontrado: $ZIP"
+          echo "ZIPNAME=${ZIP%.zip}" >> $GITHUB_ENV
+          mkdir -p /tmp/proj
+          unzip -q "$ZIP" -d /tmp/proj
+          GRADLE=$(find /tmp/proj -name settings.gradle -not -path "*/node_modules/*" | head -n 1)
+          [ -z "$GRADLE" ] && GRADLE=$(find /tmp/proj -name settings.gradle.kts | head -n 1)
+          [ -z "$GRADLE" ] && { echo "settings.gradle nao encontrado dentro do zip"; exit 1; }
+          echo "PROJ=$(dirname "$GRADLE")" >> $GITHUB_ENV
+
+      - name: Build APK
+        working-directory: ${{ env.PROJ }}
