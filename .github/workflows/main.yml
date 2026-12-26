@@ -23,17 +23,23 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Unzip project
-        run: |
-          ZIP=$(ls -1 *.zip | head -n 1)
-          echo "ZIP encontrado: $ZIP"
-          echo "ZIPNAME=${ZIP%.zip}" >> $GITHUB_ENV
-          mkdir -p /tmp/proj
-          unzip -q "$ZIP" -d /tmp/proj
-          GRADLE=$(find /tmp/proj -name settings.gradle -not -path "*/node_modules/*" | head -n 1)
-          [ -z "$GRADLE" ] && GRADLE=$(find /tmp/proj -name settings.gradle.kts | head -n 1)
-          [ -z "$GRADLE" ] && { echo "settings.gradle nao encontrado dentro do zip"; exit 1; }
-          echo "PROJ=$(dirname "$GRADLE")" >> $GITHUB_ENV
+      - name: Unzip
+        run: mkdir -p /tmp/proj && unzip -q "$(ls -1 *.zip | head -n 1)" -d /tmp/proj
+
+      - name: Find project
+        run: echo "PROJ=$(dirname "$(find /tmp/proj -name settings.gradle | head -n 1)")" >> $GITHUB_ENV
 
       - name: Build APK
-        working-directory: ${{ env.PROJ }}
+        run: cd "$PROJ" && gradle assembleDebug --no-daemon -PverCode=${{ github.run_number }}
+
+      - name: Rename APK
+        run: cp "$PROJ/app/build/outputs/apk/debug/app-debug.apk" "$GITHUB_WORKSPACE/app-v1.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APK
+          path: app-v1.${{ github.run_number }}.apk
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
